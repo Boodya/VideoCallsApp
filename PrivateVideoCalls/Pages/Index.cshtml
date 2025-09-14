@@ -1,0 +1,151 @@
+﻿@page
+@model IndexModel
+@{
+    ViewData["Title"] = "Call";
+}
+
+<style>
+    :root {
+        --gap:clamp(6px,1vw,18px);
+        --radius:14px;
+        --tile-shadow:0 8px 28px -6px rgba(0,0,0,.55);
+        --control-bg:rgba(16,20,26,.85);
+        --panel-blur:18px;
+        --pip-w:clamp(150px,24vw,320px);
+        --font-small:clamp(.55rem,.9vw,.75rem);
+        --stage-pad:var(--gap);
+    }
+    html,body { height:100%; }
+    body { margin:0; background:#0d1015; color:#f5f6f7; font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; }
+    #callRoot { position:fixed; inset:0; display:flex; flex-direction:column; }
+
+    /* Stage */
+    #videoStage { flex:1; padding:var(--stage-pad); display:grid; gap:var(--gap); align-content:start; justify-content:center; grid-auto-flow:row dense; }
+    #videoStage.multi { grid-template-columns:repeat(auto-fit,minmax(clamp(180px,28vw,420px),1fr)); }
+    #videoStage.duo { grid-template-columns:repeat(auto-fit,minmax(min(420px,48vw),1fr)); place-content:center; }
+    #videoStage.single { grid-template-columns:minmax(0, min(100%, 1200px)); place-content:center; }
+
+    body.mobile #videoStage.single { padding:0; grid-template-columns:1fr; }
+    body.mobile #videoStage.single .tile.remote { border-radius:0; box-shadow:none; }
+
+    .tile { position:relative; background:#1a2029; border:1px solid #232b36; border-radius:var(--radius); overflow:hidden; display:flex; align-items:center; justify-content:center; min-height:160px; aspect-ratio:16/9; box-shadow:var(--tile-shadow); }
+    .tile video { width:100%; height:100%; object-fit:cover; background:#000; display:block; }
+    .tile.camera-off video { display:none; }
+    .tile .avatar { width:clamp(60px,30%,120px); height:clamp(60px,30%,120px); border-radius:50%; background:linear-gradient(160deg,#3b4656,#1f2630); display:flex; align-items:center; justify-content:center; font-size:clamp(22px,5vw,40px); font-weight:600; letter-spacing:.5px; color:#dce2eb; user-select:none; }
+    .tile .label { position:absolute; left:10px; bottom:10px; background:rgba(16,20,26,.7); backdrop-filter:blur(6px); padding:4px 10px; font-size:var(--font-small); border-radius:100px; display:flex; gap:6px; align-items:center; font-weight:600; letter-spacing:.5px; line-height:1; }
+    .tile .state-icons { position:absolute; right:8px; top:8px; display:flex; gap:4px; }
+    .state-icon { width:28px; height:28px; border-radius:50%; background:rgba(0,0,0,.55); display:flex; align-items:center; justify-content:center; font-size:.7rem; }
+    .state-icon.muted { background:#c92a2a; }
+
+    /* Self PiP */
+    .self-pip { position:fixed; z-index:60; bottom:140px; right:var(--gap); width:var(--pip-w); aspect-ratio:16/9; height:auto; cursor:pointer; backdrop-filter:blur(4px); transition:width .25s, bottom .25s, right .25s; }
+    body.duo-layout .self-pip { width:clamp(180px,20vw,260px); }
+    body.mobile .self-pip { bottom:120px; width:clamp(140px,40vw,200px); }
+    .self-pip .avatar { width:60%; height:60%; font-size:clamp(18px,4vw,32px); }
+    .self-pip .label { font-size:calc(var(--font-small) - .05rem); padding:3px 8px; }
+    .dragging { opacity:.6; cursor:grabbing; }
+
+    /* Controls */
+    #controls { position:relative; z-index:40; padding:10px clamp(10px,2vw,26px); background:var(--control-bg); backdrop-filter:blur(var(--panel-blur)); border-top:1px solid #1e252d; display:flex; align-items:center; gap:clamp(10px,1.4vw,22px); flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; }
+    #controls::-webkit-scrollbar { display:none; }
+    #controls .spacer { flex:1; }
+    .btn { --btn-bg:#242c37; --btn-bg-hover:#324052; --btn-color:#e8ecf1; cursor:pointer; border:none; background:var(--btn-bg); color:var(--btn-color); padding:11px clamp(14px,2vw,22px); border-radius:12px; font-weight:600; font-size:.78rem; display:inline-flex; gap:8px; align-items:center; transition:background .18s,transform .18s; white-space:nowrap; }
+    .btn:active { transform:translateY(1px); }
+    .btn:hover { background:var(--btn-bg-hover); }
+    .btn.danger { --btn-bg:#da2d43; --btn-bg-hover:#e54658; }
+    .btn.secondary { --btn-bg:#1d242d; --btn-bg-hover:#28313d; }
+    .btn.toggle-off { background:#3a4351; }
+
+    #inviteWrapper { display:flex; align-items:center; gap:6px; min-width:260px; max-width:420px; flex:1; }
+    #inviteUrl { flex:1; background:#141a22; border:1px solid #202a35; padding:9px 12px; font-size:var(--font-small); color:#cfd6df; border-radius:9px; outline:none; width:100%; }
+
+    #statusBar { position:absolute; left:var(--gap); top:var(--gap); z-index:50; display:flex; gap:var(--gap); flex-wrap:wrap; max-width:80%; }
+    .pill { background:#1b2330; padding:6px 12px; font-size:var(--font-small); border-radius:100px; border:1px solid #293343; display:flex; gap:6px; align-items:center; letter-spacing:.5px; }
+    .pill.good { border-color:#1e824c; background:#1a3a29; color:#82e6b2; }
+
+    #toast { position:fixed; left:50%; bottom:120px; transform:translateX(-50%); background:#202a35; color:#e4eaef; padding:10px 18px; font-size:.75rem; border-radius:10px; box-shadow:0 6px 24px -8px rgba(0,0,0,.55); opacity:0; pointer-events:none; transition:opacity .25s, transform .25s; }
+    #toast.show { opacity:1; transform:translate(-50%,-10px); }
+
+    /* Mobile adjustments */
+    @@media (max-width:820px){
+        #inviteWrapper { order:5; min-width:180px; }
+        .btn { font-size:.7rem; padding:10px 14px; }
+        #controls { gap:8px; }
+    }
+</style>
+
+<div id="callRoot">
+    <div id="statusBar">
+        <div class="pill" id="callIdPill">Call <strong style="font-weight:700" id="callIdLabel"></strong></div>
+        <div class="pill" id="peoplePill">Participants: <span id="participantCount">1</span></div>
+        <div class="pill good" id="statePill">Connecting…</div>
+    </div>
+    <div id="videoStage" class="single"></div>
+    <div id="controls">
+        <button id="btnMic" class="btn secondary" aria-pressed="true"><span id="micIcon">🎤</span><span class="txt">Mute</span></button>
+        <button id="btnCam" class="btn secondary" aria-pressed="true"><span id="camIcon">🎥</span><span class="txt">Camera Off</span></button>
+        <div class="spacer"></div>
+        <div id="inviteWrapper"><input id="inviteUrl" readonly /><button id="btnCopy" class="btn" title="Copy link">🔗 Copy</button></div>
+        <button id="btnLeave" class="btn danger">🚪 Leave</button>
+    </div>
+</div>
+<div id="toast" role="alert" aria-live="polite"></div>
+
+<script>
+(function(){
+    const els = { stage:document.getElementById('videoStage'), micBtn:btnMic, camBtn:btnCam, copyBtn:btnCopy, leaveBtn:btnLeave, inviteUrl:inviteUrl, callIdLabel:callIdLabel, participantCount:participantCount, statePill:statePill, toast:document.getElementById('toast'), micIcon:micIcon, camIcon:camIcon, controls:document.getElementById('controls') };
+    const url=new URL(location.href); let callId=url.searchParams.get('callId'); if(!callId){ callId=crypto.randomUUID(); url.searchParams.set('callId',callId); history.replaceState({},'',url.toString()); }
+    els.inviteUrl.value=url.toString(); els.callIdLabel.textContent='#'+callId.substring(0,8);
+    const participantId=crypto.randomUUID();
+    let ws, localStream, camOn=true, micOn=true, left=false; const participants=new Map();
+
+    function toast(msg){ const t=els.toast; t.textContent=msg; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),2000); }
+    function updateCount(){ els.participantCount.textContent=participants.size; applyLayout(); }
+    function setState(txt,good){ els.statePill.textContent=txt; els.statePill.classList.toggle('good',good); }
+
+    function applyLayout(){
+        const remotes=[...participants.keys()].filter(i=>i!==participantId).length; // remote only
+        els.stage.classList.remove('single','duo','multi');
+        if(remotes<=1) els.stage.classList.add('single'); else if(remotes===2) els.stage.classList.add('duo'); else els.stage.classList.add('multi');
+        const portrait = window.innerHeight > window.innerWidth; document.body.classList.toggle('portrait',portrait); document.body.classList.toggle('mobile',Math.min(window.innerHeight,window.innerWidth)<760);
+        // dynamic PiP bottom offset so it sits above controls
+        const pip=document.querySelector('.self-pip'); if(pip){ const h=els.controls.getBoundingClientRect().height; pip.style.bottom=(h+16)+'px'; }
+    }
+    window.addEventListener('resize', applyLayout); window.addEventListener('orientationchange', applyLayout);
+
+    function createTile(id){ const tile=document.createElement('div'); tile.className='tile'; tile.dataset.pid=id; if(id===participantId) tile.classList.add('self-pip'); else tile.classList.add('remote'); const vid=document.createElement('video'); vid.autoplay=true; vid.playsInline=true; vid.muted=id===participantId; tile.appendChild(vid); const avatar=document.createElement('div'); avatar.className='avatar'; avatar.textContent=id===participantId?'You':id.substring(0,2).toUpperCase(); tile.appendChild(avatar); const label=document.createElement('div'); label.className='label'; label.innerHTML=`<span class="name">${id===participantId?'You':id.substring(0,6)}</span>`; tile.appendChild(label); const stateIcons=document.createElement('div'); stateIcons.className='state-icons'; tile.appendChild(stateIcons); if(id===participantId) document.getElementById('callRoot').appendChild(tile); else els.stage.appendChild(tile); return { tile, video:vid, avatar, label, stateIcons, cameraOn:true, micOn:true, canvas:null, ctx:null, stream:new MediaStream(), audioCtx:null, nextAudioTime:0 }; }
+    function ensureParticipant(id){ if(participants.has(id)) return participants.get(id); const p=createTile(id); p.video.srcObject=p.stream; participants.set(id,p); updateCount(); return p; }
+    function removeParticipant(id){ const p=participants.get(id); if(!p) return; p.video.srcObject=null; p.tile.remove(); participants.delete(id); updateCount(); }
+
+    // drag PiP
+    let drag=null; document.addEventListener('pointerdown',e=>{ const pip=document.querySelector('.self-pip'); if(pip && pip.contains(e.target)){ const r=pip.getBoundingClientRect(); drag={el:pip,x:e.clientX,y:e.clientY,rx:r.x,ry:r.y}; pip.classList.add('dragging'); } });
+    document.addEventListener('pointermove',e=>{ if(!drag) return; const dx=e.clientX-drag.x, dy=e.clientY-drag.y; drag.el.style.left=(drag.rx+dx)+'px'; drag.el.style.top=(drag.ry+dy)+'px'; drag.el.style.bottom=''; drag.el.style.right=''; });
+    document.addEventListener('pointerup',()=>{ if(drag){ drag.el.classList.remove('dragging'); drag=null; }});
+
+    function pack(h,payload){ const enc=new TextEncoder().encode(JSON.stringify(h)); const len=enc.length; const buf=new Uint8Array(2+len+(payload?payload.length:0)); buf[0]=(len>>8)&0xFF; buf[1]=len&0xFF; buf.set(enc,2); if(payload) buf.set(payload,2+len); return buf; }
+    function unpack(buf){ const b=new Uint8Array(buf); if(b.length<2) return null; const len=(b[0]<<8)|b[1]; if(b.length<2+len) return null; let h; try{h=JSON.parse(new TextDecoder().decode(b.slice(2,2+len)));}catch{return null;} return {header:h,payload:b.slice(2+len)}; }
+
+    function startVideoLoop(){ const self=participants.get(participantId); const v=self.video; const c=document.createElement('canvas'); const ctx=c.getContext('2d'); const fps=12; const it=1000/fps; (function frame(){ if(left) return; if(!camOn){ setTimeout(frame,it); return;} if(v.videoWidth){ c.width=v.videoWidth; c.height=v.videoHeight; ctx.drawImage(v,0,0); c.toBlob(b=>{ if(!b||!ws||ws.readyState!==1){ setTimeout(frame,it); return;} b.arrayBuffer().then(ab=>{ ws.send(pack({type:'media',kind:'video',participantId,w:c.width,h:c.height,ts:Date.now()}, new Uint8Array(ab))); setTimeout(frame,it); }); },'image/jpeg',0.62);} else setTimeout(frame,it); })(); }
+    function startAudioLoop(){ const ctx=new (window.AudioContext||window.webkitAudioContext)(); const src=ctx.createMediaStreamSource(localStream); const proc=ctx.createScriptProcessor(1024,1,1); const rate=16000; proc.onaudioprocess=e=>{ if(left||!micOn) return; const input=e.inputBuffer.getChannelData(0); let data=input; if(ctx.sampleRate!==rate){ const ratio=ctx.sampleRate/rate; const ln=Math.round(input.length/ratio); const tmp=new Float32Array(ln); for(let i=0;i<ln;i++) tmp[i]=input[Math.min(Math.round(i*ratio), input.length-1)]; data=tmp; } const pcm=new Int16Array(data.length); for(let i=0;i<data.length;i++){ let s=data[i]; if(s>1)s=1; else if(s<-1)s=-1; pcm[i]=s<0?s*0x8000:s*0x7FFF; } if(ws&&ws.readyState===1) ws.send(pack({type:'media',kind:'audio',participantId,rate,ts:Date.now()}, new Uint8Array(pcm.buffer))); }; src.connect(proc); proc.connect(ctx.destination); }
+
+    function handleVideo(p,h,payload){ if(!p.canvas){ p.canvas=document.createElement('canvas'); p.ctx=p.canvas.getContext('2d'); p.canvas.width=h.w; p.canvas.height=h.h; const track=p.canvas.captureStream(12).getVideoTracks()[0]; p.stream.addTrack(track); p.video.srcObject=p.stream; } const blob=new Blob([payload],{type:'image/jpeg'}); const img=new Image(); img.onload=()=>{ p.ctx.drawImage(img,0,0,p.canvas.width,p.canvas.height); if(p.cameraOn) p.avatar.style.display='none'; }; img.src=URL.createObjectURL(blob); }
+    function handleAudio(p,h,payload){ if(!p.audioCtx){ p.audioCtx=new (window.AudioContext||window.webkitAudioContext)(); p.nextAudioTime=p.audioCtx.currentTime; } const rate=h.rate||16000; const pcm16=new Int16Array(payload.buffer,payload.byteOffset,payload.byteLength/2); let float32=new Float32Array(pcm16.length); for(let i=0;i<pcm16.length;i++) float32[i]=pcm16[i]/32768; if(rate!==p.audioCtx.sampleRate){ const ratio=rate/p.audioCtx.sampleRate; const nl=Math.round(float32.length/ratio); const res=new Float32Array(nl); for(let i=0;i<nl;i++) res[i]=float32[Math.min(Math.round(i*ratio), float32.length-1)]; float32=res; } const abuf=p.audioCtx.createBuffer(1,float32.length,p.audioCtx.sampleRate); abuf.getChannelData(0).set(float32); const src=p.audioCtx.createBufferSource(); src.buffer=abuf; const start=Math.max(p.audioCtx.currentTime+0.04,p.nextAudioTime); src.connect(p.audioCtx.destination); src.start(start); p.nextAudioTime=start+abuf.duration; }
+
+    function connect(){ const proto=location.protocol==='https:'?'wss':'ws'; ws=new WebSocket(`${proto}://${location.host}/ws?callId=${encodeURIComponent(callId)}&participantId=${encodeURIComponent(participantId)}`); ws.binaryType='arraybuffer'; ws.onopen=()=>{ setState('Connected',true); ws.send(JSON.stringify({type:'participant-ready',participantId})); startVideoLoop(); startAudioLoop(); applyLayout(); }; ws.onclose=()=>{ if(!left) setState('Disconnected'); }; ws.onerror=()=>setState('Error'); ws.onmessage=e=>{ if(typeof e.data==='string') handleSignal(e.data); else handleBinary(e.data); }; }
+    function handleSignal(msg){ let d; try{ d=JSON.parse(msg);}catch{return;} if(!d) return; if(d.type==='participant-joined'){ ensureParticipant(d.participantId); toast('Participant joined'); } else if(d.type==='participant-left'){ removeParticipant(d.participantId); toast('Participant left'); } else if(d.type==='participant-ready'){ ensureParticipant(d.participantId); } else if(d.type==='control' && d.participantId!==participantId){ const p=ensureParticipant(d.participantId); if(d.action==='camera'){ p.cameraOn=d.enabled; if(!d.enabled){ p.tile.classList.add('camera-off'); p.avatar.style.display='flex'; } else { p.tile.classList.remove('camera-off'); p.avatar.style.display='none'; } } if(d.action==='mic'){ p.micOn=d.enabled; updateRemoteMicIcon(p); } }}
+    function handleBinary(buf){ const p=unpack(buf); if(!p) return; const {header,payload}=p; if(header.participantId===participantId) return; const entry=ensureParticipant(header.participantId); if(header.kind==='video' && entry.cameraOn) handleVideo(entry,header,payload); else if(header.kind==='audio' && entry.micOn) handleAudio(entry,header,payload); }
+
+    function broadcastControl(action,enabled){ if(ws&&ws.readyState===1) ws.send(JSON.stringify({type:'control',action,enabled,participantId})); }
+    function updateLocalCameraUI(){ const self=participants.get(participantId); if(camOn){ self.tile.classList.remove('camera-off'); self.avatar.style.display='none'; els.camBtn.classList.remove('toggle-off'); els.camBtn.querySelector('.txt').textContent='Camera Off'; els.camIcon.textContent='🎥'; } else { self.tile.classList.add('camera-off'); self.avatar.style.display='flex'; els.camBtn.classList.add('toggle-off'); els.camBtn.querySelector('.txt').textContent='Camera On'; els.camIcon.textContent='🚫'; } }
+    function updateLocalMicUI(){ if(micOn){ els.micBtn.classList.remove('toggle-off'); els.micBtn.querySelector('.txt').textContent='Mute'; els.micIcon.textContent='🎤'; } else { els.micBtn.classList.add('toggle-off'); els.micBtn.querySelector('.txt').textContent='Unmute'; els.micIcon.textContent='🔇'; } updateRemoteMicIcon(participants.get(participantId)); }
+    function updateRemoteMicIcon(p){ if(!p) return; let icon=p.tile.querySelector('.state-icon.muted'); if(p.micOn===false){ if(!icon){ icon=document.createElement('div'); icon.className='state-icon muted'; icon.textContent='🔇'; p.stateIcons.appendChild(icon);} } else if(icon){ icon.remove(); } }
+
+    els.copyBtn.addEventListener('click', async ()=>{ try{ await navigator.clipboard.writeText(els.inviteUrl.value); toast('Link copied'); }catch{ toast('Copy failed'); } });
+    els.camBtn.addEventListener('click',()=>{ camOn=!camOn; localStream.getVideoTracks().forEach(t=>t.enabled=camOn); updateLocalCameraUI(); broadcastControl('camera',camOn); });
+    els.micBtn.addEventListener('click',()=>{ micOn=!micOn; localStream.getAudioTracks().forEach(t=>t.enabled=micOn); updateLocalMicUI(); broadcastControl('mic',micOn); });
+    els.leaveBtn.addEventListener('click', leave); window.addEventListener('beforeunload', leave);
+    function leave(){ left=true; if(ws&&ws.readyState===1) ws.close(); localStream?.getTracks().forEach(t=>t.stop()); setState('Left'); }
+
+    (async function init(){ try { localStream=await navigator.mediaDevices.getUserMedia({video:true,audio:true}); const me=ensureParticipant(participantId); me.video.srcObject=localStream; me.avatar.style.display='none'; updateLocalCameraUI(); updateLocalMicUI(); connect(); } catch(e){ setState('Media blocked'); toast('Cannot access camera/mic'); } })();
+})();
+</script>

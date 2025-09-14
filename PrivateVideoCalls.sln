@@ -1,0 +1,25 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.14.36401.2 d17.14
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PrivateVideoCalls", "PrivateVideoCalls\PrivateVideoCalls.csproj", "{C9D7CEC3-C1B0-4D37-9EE8-4A1260617E8E}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{C9D7CEC3-C1B0-4D37-9EE8-4A1260617E8E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C9D7CEC3-C1B0-4D37-9EE8-4A1260617E8E}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C9D7CEC3-C1B0-4D37-9EE8-4A1260617E8E}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C9D7CEC3-C1B0-4D37-9EE8-4A1260617E8E}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {D3A5C8E5-406D-492B-A880-89E4BCE237DE}
+	EndGlobalSection
+EndGlobal
